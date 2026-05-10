@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TLS Handshake Simulator</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #0d1117; color: #e6edf3; font-family: "Segoe UI", monospace; }
+  header { background: #161b22; border-bottom: 1px solid #30363d; padding: 20px 40px; display: flex; align-items: center; gap: 16px; }
+  header h1 { font-size: 1.4rem; color: #58a6ff; }
+  header p { color: #8b949e; font-size: 0.85rem; }
+  .badge { background: #388bfd26; color: #58a6ff; border: 1px solid #388bfd; border-radius: 20px; padding: 2px 10px; font-size: 0.75rem; }
+  main { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+  .input-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 28px; margin-bottom: 28px; }
+  .input-card h2 { color: #e6edf3; margin-bottom: 8px; font-size: 1rem; }
+  .input-card p { color: #8b949e; font-size: 0.85rem; margin-bottom: 16px; }
+  textarea { width: 100%; background: #0d1117; border: 1px solid #30363d; border-radius: 8px; color: #e6edf3; padding: 12px; font-size: 0.95rem; resize: vertical; outline: none; }
+  textarea:focus { border-color: #58a6ff; }
+  button { background: #238636; color: #fff; border: none; border-radius: 8px; padding: 12px 28px; font-size: 1rem; cursor: pointer; margin-top: 12px; transition: background 0.2s; }
+  button:hover { background: #2ea043; }
+  button:disabled { background: #30363d; cursor: not-allowed; }
+  .steps { display: flex; flex-direction: column; gap: 12px; }
+  .step { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 18px 22px; display: flex; gap: 16px; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .step.success { border-left: 3px solid #238636; }
+  .step.error { border-left: 3px solid #da3633; }
+  .step-num { background: #21262d; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: bold; color: #58a6ff; flex-shrink: 0; font-size: 0.85rem; }
+  .step-body h3 { font-size: 0.95rem; color: #e6edf3; margin-bottom: 6px; }
+  .step-body pre { color: #8b949e; font-size: 0.8rem; white-space: pre-wrap; word-break: break-all; line-height: 1.6; }
+  .summary { background: #1a2d1a; border: 1px solid #238636; border-radius: 10px; padding: 18px 22px; margin-top: 16px; color: #3fb950; font-size: 0.9rem; }
+  .loading { text-align: center; color: #8b949e; padding: 40px; }
+  .spinner { border: 3px solid #30363d; border-top: 3px solid #58a6ff; border-radius: 50%; width: 32px; height: 32px; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🔐 TLS Handshake Simulator</h1>
+    <p>by Bechir Sayadi · RSA-2048 + Diffie-Hellman + AES-256</p>
+  </div>
+  <span class="badge">Live Demo</span>
+</header>
+<main>
+  <div class="input-card">
+    <h2>Enter a message to encrypt</h2>
+    <p>The app will simulate a full TLS-like handshake and encrypt your message end-to-end.</p>
+    <textarea id="msg" rows="3" placeholder="Type your secret message here...">Hello, this is a secure message from Bechir!</textarea>
+    <br/>
+    <button id="btn" onclick="runHandshake()">&#9654; Run Handshake</button>
+  </div>
+  <div id="output"></div>
+</main>
+<script>
+async function runHandshake() {
+  const msg = document.getElementById("msg").value.trim();
+  const btn = document.getElementById("btn");
+  const out = document.getElementById("output");
+  if (!msg) return;
+  btn.disabled = true;
+  btn.textContent = "Running...";
+  out.innerHTML = "<div class=\"loading\"><div class=\"spinner\"></div>Performing handshake...</div>";
+  try {
+    const res = await fetch("/handshake", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: msg })
+    });
+    const data = await res.json();
+    if (data.status === "error") {
+      out.innerHTML = "<div class=\"step error\"><div class=\"step-body\"><h3>Error</h3><pre>" + data.error + "</pre></div></div>";
+      return;
+    }
+    const icons = { success: "✅", error: "❌" };
+    let html = "<div class=\"steps\">";
+    for (const s of data.steps) {
+      html += "<div class=\"step " + s.status + "\"><div class=\"step-num\">" + s.step + "</div><div class=\"step-body\"><h3>" + icons[s.status] + " " + s.title + "</h3><pre>" + s.detail + "</pre></div></div>";
+    }
+    html += "</div>";
+    if (data.summary) {
+      html += "<div class=\"summary\">🔒 " + data.summary + "</div>";
+    }
+    out.innerHTML = html;
+  } catch(e) {
+    out.innerHTML = "<div class=\"step error\"><div class=\"step-body\"><h3>Connection error</h3><pre>" + e + "</pre></div></div>";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "&#9654; Run Handshake";
+  }
+}
+</script>
+</body>
+</html>
